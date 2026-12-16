@@ -12,6 +12,7 @@ from fetch import SOURCES, download
 from editorial import GLOSSES, NOTES, SHAPES
 from notes import LABELS
 from strokes import load_shapes
+from imagery import scene
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES['jp.txt'] = 'https://raw.githubusercontent.com/BYVoid/OpenCC/ver.1.1.9/data/dictionary/JPVariants.txt'
@@ -115,6 +116,8 @@ def build(raw):
                 name = GLOSSES.get(element) or korean.get(traditional(element)) or element
                 landmarks.append(f'{position}에 {element}({name})')
             mnemonic = f'「{gloss}」이라고 쓴 상자를 연다. 안에는 {", ".join(landmarks)} 모양의 조각이 놓여 있다. 자리를 가리고 다시 맞춰 본다.'
+        landmarks = [element for _, element in pieces] or [p['char'] for p in parts_list]
+        mnemonic = scene(gloss, landmarks, mnemonic)
         cards.append(dict(char=c, kr_hunum=gloss, kr_traditional=t, on=readings('on'), kun=readings('kun'),
             examples=custom.get('examples',words.get(c,[])), components=parts_list, origin=custom.get('origin'),
             origin_source=custom.get('origin_source'), mnemonic=custom.get('mnemonic',mnemonic),
@@ -132,6 +135,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('directory', type=Path)
     build(parser.parse_args().directory)
+
 
 
 

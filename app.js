@@ -118,7 +118,7 @@ function printDeck(){
 $('card').onclick=e=>{if(!e.target.closest('a'))advance();};
 document.addEventListener('keydown',e=>{if(!e.repeat&&!$('study').hidden && current && e.code==='Space' && !e.target.closest('input,select,button,a,summary')){e.preventDefault();advance();}});
 let touch;
-$('card').addEventListener('touchstart',e=>{touch=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY,phase]:null;},{passive:true});
+$('card').addEventListener('touchstart',e=>{touch=(e.target.closest('#card,.swipe') && e.touches.length===1)?[e.touches[0].clientX,e.touches[0].clientY,phase]:null;},{passive:true});
 $('card').addEventListener('touchend',e=>{if(!touch||touch[2]!==3)return;const t=e.changedTouches[0],dx=t.clientX-touch[0],dy=t.clientY-touch[1];touch=null;
   if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)){e.preventDefault();grade(dx>0?2:0);}
   else if(dy < -65 && Math.abs(dx)<35){e.preventDefault();grade(1);}
@@ -142,4 +142,5 @@ async function init(){
   if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{$('status').textContent='오프라인 저장을 완료하지 못했습니다. 온라인에서 다시 열어 주세요.';});
 }
 init().catch(()=>{$('status').textContent='카드 데이터를 열지 못했습니다. 연결을 확인한 뒤 새로고침해 주세요.';});
+
 
