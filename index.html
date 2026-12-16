@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173e37"><title>글자첩 · 상용한자 학습</title>
+<link rel="icon" href="assets/icon.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><div class="bar"><a class="brand" href="./"><b lang="ja">字</b> 글자첩</a><nav aria-label="주 메뉴"><button class="active" id="studyTab">카드 학습</button><button id="searchTab">한자 검색</button></nav></div></header>
+<main><div class="intro"><div><p class="eyebrow">常用漢字 <span>/</span> JLPT N1</p><h1 id="title">한자 학습실</h1></div><p id="catalog">상용한자 <strong>2,136</strong>자</p></div>
+<p id="status" role="status">학습 자료를 불러오는 중…</p>
+<section id="study" hidden><div class="layout"><div class="desk">
+<div class="cardtop"><strong id="deckLabel"></strong><span id="counter"></span></div><div class="meter"><i id="meter"></i></div>
+<div id="card" tabindex="0" role="region" aria-label="학습 카드"><div id="cardBody" aria-live="polite"></div></div>
+<div id="actions"></div><div class="steps" id="steps"></div></div>
+<aside><h2>학습 설정</h2><label>학습 순서<select id="order"><option value="grade">학년순</option><option value="jlpt">구 JLPT 급수순</option><option value="random">무작위</option></select></label>
+<label>학습 덱<select id="deck"></select></label><label>카드 방향<select id="direction"><option value="kr">한국어 → 한자</option><option value="ja">한자 → 한국어</option></select></label>
+<div class="stat"><span>학습한 한자</span><strong id="learned">0 / 2,136</strong></div>
+<button id="printBtn" class="outline">현재 덱 인쇄</button><details><summary>진도 백업</summary><button id="exportBtn">JSON 내보내기</button><button id="importBtn">JSON 불러오기</button><input type="file" id="file" accept=".json,application/json" hidden></details></aside>
+</div></section>
+<section id="search" hidden><label for="query">한자 · 한국어 훈음 · 일본어 읽기</label><input type="search" id="query" placeholder="예: 選, 가릴 선, えらぶ" autocomplete="off"><p id="found" aria-live="polite"></p><div id="results"></div><button id="more" class="outline">더 보기</button></section>
+</main><footer><strong>글자첩</strong><span>자료 <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a> · <a href="https://en.wiktionary.org/">Wiktionary</a> · <a href="https://www.unicode.org/charts/unihan.html">Unihan</a> · libhangul · OpenCC</span><span><a href="https://creativecommons.org/licenses/by-sa/4.0/">카드 데이터 CC BY-SA 4.0</a> · <a href="https://github.com/jinha381/jinha-kanji-study#readme">출처와 검수 안내</a></span></footer><div id="printout"></div></body></html>
