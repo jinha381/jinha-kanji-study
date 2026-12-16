@@ -118,8 +118,8 @@ function printDeck(){
 $('card').onclick=e=>{if(!e.target.closest('a'))advance();};
 document.addEventListener('keydown',e=>{if(!e.repeat&&!$('study').hidden && current && e.code==='Space' && !e.target.closest('input,select,button,a,summary')){e.preventDefault();advance();}});
 let touch;
-$('card').addEventListener('touchstart',e=>{touch=(e.target.closest('#card,.swipe') && e.touches.length===1)?[e.touches[0].clientX,e.touches[0].clientY,phase]:null;},{passive:true});
-$('card').addEventListener('touchend',e=>{if(!touch||touch[2]!==3)return;const t=e.changedTouches[0],dx=t.clientX-touch[0],dy=t.clientY-touch[1];touch=null;
+$('study').addEventListener('touchstart',e=>{touch=(e.target.closest('#card,.swipe') && e.touches.length===1)?[e.touches[0].clientX,e.touches[0].clientY,phase]:null;},{passive:true});
+$('study').addEventListener('touchend',e=>{if(!touch||touch[2]!==3)return;const t=e.changedTouches[0],dx=t.clientX-touch[0],dy=t.clientY-touch[1];touch=null;
   if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)){e.preventDefault();grade(dx>0?2:0);}
   else if(dy < -65 && Math.abs(dx)<35){e.preventDefault();grade(1);}
 },{passive:false});
