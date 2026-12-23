@@ -109,7 +109,7 @@ const ruby = e => '<span class="word" lang="ja">'+e.map(([b,r]) => r ? '<ruby>'+
 function backside(c) {
   const why = equation(c)+(c.story?'<p class="story">'+esc(c.story)+'</p>':'')+family(c);
   return '<div class="pane"><section class="reading"><div class="top"><div class="cell glyph" lang="ja">'+esc(c.char)+'</div>'+
-    '<dl class="readings"><dt>음독</dt><dd lang="ja">'+(esc(c.on.join(', '))||'없음')+'</dd><dt>훈독</dt><dd lang="ja">'+kun(c)+'</dd></dl></div>'+
+    '<div class="info"><h2>'+esc(c.kr_hunum)+'</h2><dl class="readings"><dt>음독</dt><dd lang="ja">'+(esc(c.on.join(', '))||'없음')+'</dd><dt>훈독</dt><dd lang="ja">'+kun(c)+'</dd></dl></div></div>'+
     '<div class="words">'+c.examples.map(ruby).join('')+'</div></section>'+
     '<section class="why"><button class="more">원리 <span aria-hidden="true">↓</span></button>'+(why||'<p class="whole">나누지 않고 통째로 외우는 글자</p>')+'</section></div>';
 }
