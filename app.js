@@ -6,7 +6,7 @@ const DAY = 86400000, LEVELS = [5,4,3,2,1];
 const cards = window.CARDS || [];
 const byChar = new Map(cards.map(c => [c.char, c]));
 let state = {version:2, level:5, direction:'ja', open:false, progress:{}};
-let decks = [], deck = null, list = [], pos = 0, flipped = false, mode = 'card', limit = 60;
+let decks = [], deck = null, list = [], pos = 0, flipped = false, tab = 'why', mode = 'card', limit = 60;
 const marks = new Map();            // 이번 회차에 표시한 결과
 
 /* ---------- 진도 ---------- */
@@ -102,13 +102,18 @@ const trad = c => c.kr_traditional!==c.char ? '<span class="trad">정자 <b>'+es
 function face(c) {
   return state.direction==='kr' ? '<div class="front kr">'+esc(c.kr_hunum)+'</div>' : '<div class="front" lang="ja">'+esc(c.char)+'</div>';
 }
+const TABS = {why:'원리', read:'읽는 법', write:'쓰는 법'};
+const ruby = e => '<span class="word" lang="ja">'+e.map(([b,r]) => r ? '<ruby>'+esc(b)+'<rt>'+esc(r)+'</rt></ruby>' : esc(b)).join('')+'</span>';
+function pane(c) {
+  if (tab==='why') return (equation(c) || '<p class="whole">나누지 않고 통째로 외우는 글자</p>')+(c.story?'<p class="story">'+esc(c.story)+'</p>':'')+family(c);
+  if (tab==='read') return '<dl class="readings"><dt>음독</dt><dd lang="ja">'+(esc(c.on.join(', '))||'없음')+'</dd><dt>훈독</dt><dd lang="ja">'+kun(c)+'</dd></dl>'+
+    '<h3>단어</h3><div class="words">'+c.examples.map(ruby).join('')+'</div>';
+  return '<p class="story">'+esc(c.caution)+'</p>'+(c.origin?'<p class="story">어원: '+esc(c.origin)+' <a href="'+esc(c.origin_source)+'" target="_blank" rel="noopener">출처</a></p>':'');
+}
 function backside(c) {
-  return '<div class="top"><div class="glyph" lang="ja">'+esc(c.char)+'</div><div class="read"><h2>'+esc(c.kr_hunum)+' '+trad(c)+'</h2>'+
-    '<p><small>음독</small><span lang="ja">'+(esc(c.on.join(', '))||'없음')+'</span></p><p><small>훈독</small><span lang="ja">'+kun(c)+'</span></p></div></div>'+
-    (c.parts.length||c.story?'<div class="why">'+equation(c)+(c.story?'<p class="story">'+esc(c.story)+'</p>':'')+'</div>':'')+
-    family(c)+
-    '<div class="words">'+c.examples.map(e=>'<span lang="ja"><b>'+esc(e.word)+'</b> '+esc(e.reading)+'</span>').join('')+'</div>'+
-    '<details class="write"><summary>쓰는 법</summary><p>'+esc(c.caution)+'</p>'+(c.origin?'<p>어원: '+esc(c.origin)+' <a href="'+esc(c.origin_source)+'" target="_blank" rel="noopener">출처</a></p>':'')+'</details>';
+  return '<div class="top"><div class="glyph" lang="ja">'+esc(c.char)+'</div><h2>'+esc(c.kr_hunum)+' '+trad(c)+'</h2></div>'+
+    '<div class="tabs" role="group" aria-label="볼 내용">'+Object.entries(TABS).map(([k,v])=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>'+
+    '<div class="pane">'+pane(c)+'</div>';
 }
 
 /* ---------- 카드 넘기기 ---------- */
@@ -139,7 +144,7 @@ function render(dir) {
     $('again').onclick = () => restart([...deck.cards]);
     $('middle').innerHTML = '';
   } else {
-    el.innerHTML = flipped ? backside(c) : face(c)+'<p class="tap">눌러서 뒤집기</p>';
+    el.innerHTML = flipped ? backside(c) : face(c)+'';
     $('middle').innerHTML = flipped
       ? '<button id="no">모르겠어요</button><button id="yes">외웠어요</button>'
       : '<button id="flip" class="primary">뒤집기</button>';
@@ -149,10 +154,17 @@ function render(dir) {
   $('strip').innerHTML = list.map((x,i) => { const m = marks.has(x.char)?marks.get(x.char):state.progress[x.char]?.ok;
     return '<button lang="ja" data-i="'+i+'"'+(i===pos?' aria-current="true"':'')+' class="'+(m===true?'ok':m===false?'no':'')+'">'+esc(x.char)+'</button>'; }).join('');
 }
-function flip() { if (pos<list.length) { flipped=!flipped; render(); } }
+// 누를 때마다 앞면 → 원리 → 읽는 법 → 앞면. 펼친 채로 넘길 때는 원리와 읽는 법만 오간다
+function flip() {
+  if (pos>=list.length) return;
+  if (!flipped) { flipped=true; tab='why'; }
+  else if (tab==='why') tab='read';
+  else { tab='why'; flipped=state.open; }
+  render();
+}
 function go(d) {
   const to = pos+d; if (to<0 || to>list.length) return;
-  pos = to; flipped = state.open; render(d);
+  pos = to; flipped = state.open; if (!flipped || tab==='write') tab = 'why'; render(d);
 }
 function answer(ok) { if (!flipped || pos>=list.length) return; mark(list[pos], ok); go(1); }
 
@@ -188,7 +200,7 @@ function drop(cancel) {
   if (!cancel && Math.abs(dx)>60) go(dx<0?1:-1);
 }
 cardEl.addEventListener('pointerup', ()=>drop(false)); cardEl.addEventListener('pointercancel', ()=>drop(true));
-cardEl.addEventListener('click', e => { if (dragged) { dragged=false; return; } if (e.target.closest('a,button,details') || String(getSelection())) return; flip(); });
+cardEl.addEventListener('click', e => { if (dragged) { dragged=false; return; } const t=e.target.closest('[data-tab]'); if (t) { tab=t.dataset.tab; render(); return; } if (e.target.closest('a,button') || String(getSelection())) return; flip(); });
 
 /* ---------- 표로 보기 ---------- */
 function rows(cs) {

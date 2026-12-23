@@ -41,6 +41,55 @@ def jamo(s):
 def ro(s): return '로' if jamo(s)[2] in (0, 8) else '으로'
 def i_ga(s): return '이' if jamo(s)[2] else '가'
 
+# 드문 읽기나 가타카나 표기를 흔한 읽기로 바꾼다
+READING_FIX = {'忠実': 'ちゅうじつ', '貴方': 'あなた', '下手': 'へた', '親父': 'おやじ', '寡婦': 'かふ', '水泡': 'すいほう', '浮腫': 'ふしゅ',
+               '百合': 'ゆり', '眼鏡': 'めがね', '煙草': 'たばこ', '雪崩': 'なだれ', '剃刀': 'かみそり', '小火': 'ぼや'}
+KANJI = re.compile(r'[㐀-鿿𠀀-𯿿々]+')
+def hira(s): return ''.join(chr(ord(x)-96) if 'ァ' <= x <= 'ヶ' else x for x in s)
+VOICED = {**dict(zip('かきくけこさしすせそたちつてと', 'がぎぐげござじずぜぞだぢづでど')), **dict(zip('はひふへほ', 'ばびぶべぼ'))}
+HALF = dict(zip('はひふへほ', 'ぱぴぷぺぽ'))
+
+def furigana(word, reading, by):
+    """[[글자, 후리가나 또는 '']] 목록. 한 글자씩 나눌 수 없으면 한자 묶음에 단다."""
+    read = hira(reading)
+    def options(c):
+        out = set()
+        d = by.get(c)
+        for r in (d['on']+d['kun'] if d else []):
+            stem, _, tail = hira(r).replace('-', '').partition('.')
+            out |= {stem, stem+tail}
+            if tail: out |= {stem+tail[:i] for i in range(1, len(tail))}
+        for r in list(out):
+            if not r: continue
+            if r[0] in VOICED: out.add(VOICED[r[0]]+r[1:])
+            if r[0] in HALF: out.add(HALF[r[0]]+r[1:])
+        out |= {r[:-1]+'っ' for r in out if len(r) > 1 and r[-1] in 'つちくき'}
+        return out - {''}
+    def walk(i, j, last):
+        if i == len(word): return [] if j == len(read) else None
+        c = word[i]
+        if not KANJI.fullmatch(c):
+            if read[j:j+1] != hira(c): return None
+            rest = walk(i+1, j+1, last)
+            return None if rest is None else [[c, '']]+rest
+        base = last if c == '々' else c
+        for r in sorted(options(base), key=len, reverse=True):
+            if read.startswith(r, j):
+                rest = walk(i+1, j+len(r), base)
+                if rest is not None: return [[c, reading[j:j+len(r)]]]+rest
+        return None
+    out = walk(0, 0, '')
+    if out is None:
+        runs = [x for x in re.split(r'([㐀-鿿𠀀-𯿿々]+)', word) if x]
+        m = re.fullmatch(''.join('(.+?)' if KANJI.fullmatch(x) else '('+re.escape(hira(x))+')' for x in runs), read)
+        if not m: return [[word, reading]]
+        out = [[x, reading[m.start(k+1):m.end(k+1)] if KANJI.fullmatch(x) else ''] for k, x in enumerate(runs)]
+    merged = []
+    for b, r in out:
+        if merged and not r and not merged[-1][1]: merged[-1][0] += b
+        else: merged.append([b, r])
+    return merged
+
 def main(raw):
     cards = json.loads((ROOT/'data/kanji.json').read_text('utf8'))
     by = {c['char']: c for c in cards}
@@ -53,6 +102,8 @@ def main(raw):
         if line and line[0] != '#':
             c, p, s = line.split('|')
             hand[c] = (p.strip(), s)
+    for d in cards:
+        for e in d['examples']: e['reading'] = READING_FIX.get(e['word'], e['reading'])
     info = json.loads(read(raw, 'kd.json').read_text('utf8'))
     ids = {}
     for line in read(raw, 'ids.txt').read_text('utf8').splitlines():
@@ -199,6 +250,7 @@ def main(raw):
     (ROOT/'data/kanji.json').write_text(json.dumps(cards, ensure_ascii=False, indent=1)+'\n', 'utf8')
     keep = 'char kr_hunum kr_traditional on kun examples origin origin_source caution grade jlpt parts story radical radical_form radical_name'.split()
     slim = [{k: d[k] for k in keep if d[k] is not None} for d in cards]
+    for d in slim: d['examples'] = [furigana(e['word'], e['reading'], by) for e in d['examples']]
     (ROOT/'data/cards.js').write_text('window.CARDS='+json.dumps(slim, ensure_ascii=False, separators=(',', ':'))+';\n', 'utf8')
     print(sorted(stats.items()))
 
