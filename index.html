@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#173e37"><title>글자첩 · 상용한자 학습</title>
+<meta name="theme-color" content="#d6cbf1"><title>글자첩 · 상용한자 학습</title>
 <link rel="icon" href="assets/icon.svg"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
 <script defer src="data/cards.js"></script><script defer src="app.js"></script></head>
 <body>
-<header><div class="bar"><a class="brand" href="#"><b lang="ja">字</b> 글자첩</a>
+<header><div class="bar"><a class="brand" href="#"><img class="px" src="assets/px/heart-s.png" alt="">글자첩</a>
 <nav aria-label="주 메뉴"><a id="studyTab" href="#">학습</a><a id="searchTab" href="#search">검색</a></nav></div></header>
 <main>
 <p id="status" role="status"></p>
@@ -27,9 +27,9 @@
     <div class="opts"><span id="counter"></span>
       <label>앞면 <select id="direction"><option value="ja">한자</option><option value="kr">훈음</option></select></label>
       <label class="check"><input type="checkbox" id="open"> 펼친 채로 넘기기</label></div>
-    <div id="stage"><article id="card" tabindex="0" aria-live="polite"></article></div>
+    <div id="frame"><img class="px bow" src="assets/px/ribbon.png" alt=""><div id="stage"><article id="card" tabindex="0" aria-live="polite"></article><div id="stamp" aria-hidden="true"></div></div></div>
     <div id="controls"><button id="prev" aria-label="이전 카드">← <span>이전</span></button><div id="middle"></div><button id="next" aria-label="다음 카드"><span>다음</span> →</button></div>
-    <p class="keys">키보드: ← → 넘기기 · Space 앞면·원리·읽는 법 · 1 모르겠어요 · 2 외웠어요</p>
+    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> 넘기기 <kbd>Space</kbd> 뒤집기 <kbd>1</kbd> 모르겠어요 <kbd>2</kbd> 외웠어요</p>
     <div id="strip" aria-label="이 묶음의 카드"></div>
   </div>
   <div id="table"></div>
@@ -40,6 +40,6 @@
   <input type="search" id="query" aria-label="한자, 훈음, 일본어 읽기로 검색" placeholder="한자, 훈음, 읽기 (예: 選, 가릴 선, えらぶ)" autocomplete="off">
   <p id="found" aria-live="polite"></p><div id="results"></div><button id="more" class="plain">더 보기</button></section>
 </main>
-<footer><span>자료 <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a> · <a href="https://kanjivg.tagaini.net/">KanjiVG</a> · <a href="http://www.tanos.co.uk/jlpt/">JLPT 목록</a> · <a href="https://en.wiktionary.org/">Wiktionary</a> · Unihan · libhangul · OpenCC · CJKVI</span>
-<span><a href="https://creativecommons.org/licenses/by-sa/4.0/">카드 데이터 CC BY-SA 4.0</a> · <a href="https://github.com/jinha381/jinha-kanji-study#readme">출처와 검수 안내</a></span></footer>
+<footer><span>자료: <a href="https://www.edrdg.org/edrdg/licence.html">EDRDG</a>, <a href="https://kanjivg.tagaini.net/">KanjiVG</a>, <a href="http://www.tanos.co.uk/jlpt/">JLPT 목록</a>, <a href="https://en.wiktionary.org/">Wiktionary</a>, Unihan, libhangul, OpenCC, CJKVI</span>
+<span><a href="https://creativecommons.org/licenses/by-sa/4.0/">카드 데이터 CC BY-SA 4.0</a>, <a href="https://github.com/jinha381/jinha-kanji-study#readme">출처와 검수 안내</a></span></footer>
 <div id="printout"></div></body></html>

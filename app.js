@@ -24,6 +24,10 @@ function save() {
   try { localStorage.setItem(storeKey, JSON.stringify(state)); }
   catch { $('status').textContent = '이 브라우저에 진도를 저장할 수 없어요. 진도를 파일로 내보내 주세요.'; }
 }
+// 픽셀 스티커 (scripts/stickers.py 가 그린다)
+const px = (name, cls='') => '<img class="px '+cls+'" src="assets/px/'+name+'.png" alt="">';
+const OK = px('heart-s','mark'), NO = px('broken-s','mark');
+const CHARM = {5:'heart', 4:'ribbon', 3:'cat', 2:'bunny', 1:'crown'};
 const known = c => !!state.progress[c.char]?.ok;
 const isDue = c => (state.progress[c.char]?.due ?? Infinity) <= Date.now();
 function mark(card, ok) {
@@ -66,14 +70,14 @@ function showHome() {
   decks = buildDecks(state.level);
   $('levels').innerHTML = LEVELS.map(l => {
     const g = cards.filter(c => c.jlpt===l), k = g.filter(known).length;
-    return '<button data-level="'+l+'" aria-pressed="'+(l===state.level)+'"><b>N'+l+'</b><span>'+k+' / '+g.length.toLocaleString()+'</span></button>';
+    return '<button data-level="'+l+'" aria-pressed="'+(l===state.level)+'">'+px(CHARM[l])+'<b>N'+l+'</b><span>'+k+' / '+g.length.toLocaleString()+'</span></button>';
   }).join('');
   const due = cards.filter(c => c.jlpt===state.level && isDue(c));
   $('summary').innerHTML = '<h2>N'+state.level+' 부수별 묶음</h2>'+(due.length?'<a class="primary" href="#N'+state.level+'/review">복습할 카드 '+due.length+'장</a>':'');
   $('decks').innerHTML = decks.map((d,i) => {
     const k = d.cards.filter(known).length;
-    return '<a class="tile'+(d.mixed?' mixed':'')+'" href="#N'+state.level+'/'+(i+1)+'"><span class="rad" lang="ja">'+esc(d.glyphs.slice(0,d.mixed?4:2).join(' '))+'</span><span class="tname">'+esc(d.name)+'</span>'+
-      '<span class="preview" lang="ja">'+esc(d.cards.slice(0,8).map(c=>c.char).join(''))+'</span><span class="tcount">'+k+' / '+d.cards.length+'</span><i style="width:'+k/d.cards.length*100+'%"></i></a>';
+    return '<a class="tile'+(k===d.cards.length?' full':'')+'" href="#N'+state.level+'/'+(i+1)+'"><span class="cell rad n'+Math.min(4,d.glyphs.length)+'" lang="ja">'+d.glyphs.slice(0,4).map(g=>'<b>'+esc(g)+'</b>').join('')+(k===d.cards.length?OK:'')+'</span>'+
+      '<span class="tname">'+esc(d.name)+'</span><span class="preview" lang="ja">'+esc(d.cards.slice(0,6).map(c=>c.char).join(''))+'</span><span class="gauge"><i style="width:'+k/d.cards.length*100+'%"></i></span><span class="tcount">'+k+' / '+d.cards.length+'</span></a>';
   }).join('');
 }
 
@@ -87,7 +91,7 @@ const ROLE = {r:'뜻', s:'소리', n:'비슷한 소리'};
 function equation(c) {
   if (!c.parts.length) return '';
   return '<div class="eq">'+c.parts.map(([g,name,role]) =>
-    '<span class="part '+(role?'r-'+role:'')+'">'+(role?'<em>'+ROLE[role]+'</em>':'')+(g?'<b lang="ja">'+esc(g)+'</b>':'<b class="blank">⋯</b>')+'<small>'+esc(name)+'</small></span>').join('<span class="op">+</span>')+'</div>';
+    '<span class="part '+(role?'r-'+role:'')+'">'+(g?'<b class="cell" lang="ja">'+esc(g)+'</b>':'<b class="cell blank">?</b>')+(role?'<em>'+ROLE[role]+'</em>':'')+'<small>'+esc(name)+'</small></span>').join('<span class="op">+</span>')+'</div>';
 }
 function family(c) {
   const p = c.parts.find(p => p[2]==='s'||p[2]==='n'); if (!p) return '';
@@ -96,11 +100,11 @@ function family(c) {
   return '<div class="family"><h3><span lang="ja">'+esc(p[0])+'</span> 소리 가족</h3>'+g.map(x=>'<span><b lang="ja">'+esc(x.char)+'</b>'+esc(x.kr_hunum)+'</span>').join('')+'</div>';
 }
 function kun(c, max=6) {
-  return c.kun.slice(0,max).map(s => { const [k,o]=s.replace(/-/g,'').split('.'); return '<span class="nb">'+esc(k)+(o?'<i>'+esc(o)+'</i>':'')+'</span>'; }).join(', ') || '없음';
+  return [...new Set(c.kun.map(s => s.replace(/-/g,'')))].slice(0,max).map(s => { const [k,o]=s.split('.'); return '<span class="nb">'+esc(k)+(o?'<i>'+esc(o)+'</i>':'')+'</span>'; }).join(', ') || '없음';
 }
 const trad = c => c.kr_traditional!==c.char ? '<span class="trad">정자 <b>'+esc(c.kr_traditional)+'</b></span>' : '';
 function face(c) {
-  return state.direction==='kr' ? '<div class="front kr">'+esc(c.kr_hunum)+'</div>' : '<div class="front" lang="ja">'+esc(c.char)+'</div>';
+  return state.direction==='kr' ? '<div class="front kr">'+esc(c.kr_hunum)+'</div>' : '<div class="cell front" lang="ja">'+esc(c.char)+'</div>';
 }
 const TABS = {why:'원리', read:'읽는 법', write:'쓰는 법'};
 const ruby = e => '<span class="word" lang="ja">'+e.map(([b,r]) => r ? '<ruby>'+esc(b)+'<rt>'+esc(r)+'</rt></ruby>' : esc(b)).join('')+'</span>';
@@ -111,7 +115,7 @@ function pane(c) {
   return '<p class="story">'+esc(c.caution)+'</p>'+(c.origin?'<p class="story">어원: '+esc(c.origin)+' <a href="'+esc(c.origin_source)+'" target="_blank" rel="noopener">출처</a></p>':'');
 }
 function backside(c) {
-  return '<div class="top"><div class="glyph" lang="ja">'+esc(c.char)+'</div><h2>'+esc(c.kr_hunum)+' '+trad(c)+'</h2></div>'+
+  return '<div class="top"><div class="cell glyph" lang="ja">'+esc(c.char)+'</div><h2>'+esc(c.kr_hunum)+' '+trad(c)+'</h2></div>'+
     '<div class="tabs" role="group" aria-label="볼 내용">'+Object.entries(TABS).map(([k,v])=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>'+
     '<div class="pane">'+pane(c)+'</div>';
 }
@@ -136,7 +140,9 @@ function render(dir) {
   if (done) {
     const no = list.filter(x => marks.get(x.char)===false), yes = list.filter(x => marks.get(x.char)===true).length;
     const i = decks.indexOf(deck), nxt = i>=0 ? decks[i+1] : null;
-    el.innerHTML = '<h2>'+list.length+'장을 다 봤어요</h2><p>외웠어요 '+yes+'장, 모르겠어요 '+no.length+'장</p><div class="after">'+
+    el.innerHTML = '<div class="clear">'+px(yes===list.length?'bunny':'cat')+'<h2>'+(yes===list.length?'전부 외웠어요!':yes+' / '+list.length)+'</h2></div>'+
+      '<div class="hearts">'+list.map(x=>px(marks.get(x.char)===true?'heart-s':marks.get(x.char)===false?'broken-s':'empty-s')).join('')+'</div><p>'+
+      (yes===list.length?'다음 묶음으로 가 볼까요?':no.length?'모르는 글자가 '+no.length+'자 남았어요':yes?'채점하지 않은 글자가 '+(list.length-yes)+'자 있어요':'채점하지 않고 다 넘겨 봤어요')+'</p><div class="after">'+
       (no.length?'<button class="primary" id="retry">모르는 '+no.length+'장만 다시</button>':'')+
       '<button class="plain" id="again">처음부터 다시</button>'+(nxt?'<a class="plain" href="#N'+state.level+'/'+(i+2)+'">다음 묶음: '+esc(nxt.glyphs.slice(0,3).join(' ')+' '+nxt.name)+'</a>':'')+'</div>';
     const restart = l => { list=l; pos=0; flipped=state.open; marks.clear(); render(); };
@@ -146,13 +152,13 @@ function render(dir) {
   } else {
     el.innerHTML = flipped ? backside(c) : face(c)+'';
     $('middle').innerHTML = flipped
-      ? '<button id="no">모르겠어요</button><button id="yes">외웠어요</button>'
+      ? '<button id="no">'+px('broken-s')+'모르겠어요</button><button id="yes">'+px('heart-s')+'외웠어요</button>'
       : '<button id="flip" class="primary">뒤집기</button>';
     if (flipped) { $('no').onclick=()=>answer(false); $('yes').onclick=()=>answer(true); } else $('flip').onclick=flip;
   }
   if (dir) { el.classList.add(dir>0?'from-right':'from-left'); }
   $('strip').innerHTML = list.map((x,i) => { const m = marks.has(x.char)?marks.get(x.char):state.progress[x.char]?.ok;
-    return '<button lang="ja" data-i="'+i+'"'+(i===pos?' aria-current="true"':'')+' class="'+(m===true?'ok':m===false?'no':'')+'">'+esc(x.char)+'</button>'; }).join('');
+    return '<button lang="ja" data-i="'+i+'"'+(i===pos?' aria-current="true"':'')+' class="'+(m===true?'ok':m===false?'no':'')+'">'+esc(x.char)+(m===true?OK:m===false?NO:'')+'</button>'; }).join('');
 }
 // 누를 때마다 앞면 → 원리 → 읽는 법 → 앞면. 펼친 채로 넘길 때는 원리와 읽는 법만 오간다
 function flip() {
@@ -166,7 +172,10 @@ function go(d) {
   const to = pos+d; if (to<0 || to>list.length) return;
   pos = to; flipped = state.open; if (!flipped || tab==='write') tab = 'why'; render(d);
 }
-function answer(ok) { if (!flipped || pos>=list.length) return; mark(list[pos], ok); go(1); }
+function answer(ok) { if (!flipped || pos>=list.length) return; mark(list[pos], ok); go(1);
+  // 채점 자국을 잠깐 보여 준다. 다음 카드 조작을 막지 않는다
+  const t = $('stamp'); t.innerHTML = px(ok?'heart':'broken')+(ok?px('spark','s1')+px('spark','s2')+px('spark','s3'):''); t.className=''; void t.offsetWidth; t.className='go';
+}
 
 $('prev').onclick=()=>go(-1); $('next').onclick=()=>go(1);
 $('strip').onclick=e=>{ const b=e.target.closest('[data-i]'); if(b){ const i=+b.dataset.i, d=i-pos; pos=i; flipped=state.open; render(d); } };
@@ -244,6 +253,7 @@ $('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.siz
 /* ---------- 화면 이동 (브라우저 뒤로 가기가 그대로 동작) ---------- */
 $('levels').onclick=e=>{const b=e.target.closest('[data-level]');if(b){state.level=+b.dataset.level;save();history.replaceState(null,'','#N'+state.level);showHome();}};
 function route() {
+  $('stamp').className='';
   const h = decodeURIComponent(location.hash.slice(1)), m = h.match(/^N([1-5])(?:\/(\d+|review))?$/), k = h.match(/^k\/(.)$/u);
   let view = 'home'; $('status').textContent='';
   if (m) { state.level=+m[1]; save(); }

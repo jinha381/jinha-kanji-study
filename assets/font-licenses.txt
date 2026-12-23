@@ -1,0 +1,6 @@
+아래 글꼴은 SIL Open Font License 1.1로 배포되며, 필요한 글리프만 추려 담았습니다. 라이선스 전문은 OFL.txt에 있습니다.
+
+Klee One — Copyright 2020 The Klee Project Authors (https://github.com/fontworks-fonts/Klee)
+Galmuri11 Bold — Copyright 2019-2025 Lee Minseo (https://github.com/quiple/galmuri)
+Gothic A1 — HanYang I&C Co. (https://github.com/google/fonts/tree/main/ofl/gothica1)
+Noto Sans JP, Noto Sans CJK — Copyright 2014-2021 Adobe (https://github.com/notofonts/noto-cjk)

@@ -8,7 +8,7 @@ N5~N1 급수를 고르면 부수별 묶음이 나옵니다. 묶음마다 카드�
 
 - 카드: 누르거나 Space로 앞면, 원리, 읽는 법을 차례로 봅니다. 카드 크기와 버튼 위치는 바뀌지 않습니다. ← → 키, 화면 버튼, 좌우 스와이프로 앞뒤 카드를 오갑니다. 뒤집은 뒤 1(모르겠어요), 2(외웠어요)로 표시하면 다음 카드로 넘어갑니다.
 - 표: 같은 부수의 한자를 부품, 원리와 함께 한눈에 봅니다. 인쇄 버튼은 보고 있는 방식(접는 카드 또는 표)대로 인쇄합니다.
-- 원리: 초록은 뜻을 나타내는 부수, 붉은색은 한국 한자음이 같거나 비슷한 부품입니다. 같은 소리 부품을 쓰는 한자를 '소리 가족'으로 묶어 보여 줍니다.
+- 원리: 검은 이름표는 뜻을 나타내는 부수, 자주색 이름표는 한국 한자음이 같거나 비슷한 부품입니다. 같은 소리 부품을 쓰는 한자를 '소리 가족'으로 묶어 보여 줍니다.
 
 외웠어요는 1·3·7·14·30일 뒤, 모르겠어요는 10분 뒤 복습 목록에 나타납니다. 진도와 설정은 브라우저 localStorage에 보관하며 JSON으로 내보내고 불러올 수 있습니다. 예전 형식의 진도도 읽습니다. `index.html`을 더블클릭해도 열리고, 웹에서는 첫 방문 뒤 오프라인으로도 쓸 수 있습니다.
 
@@ -27,6 +27,7 @@ N5~N1 급수를 고르면 부수별 묶음이 나옵니다. 묶음마다 카드�
 | [KanjiVG](https://github.com/KanjiVG/kanjivg/releases/tag/r20220427) | © Ulrich Apel 및 기여자. 일본식 첫·끝 획과 부품 위치를 한국어 쓰기 단서로 가공했습니다. [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). |
 | [kanji-data](https://github.com/davidluzgouveia/kanji-data) | © 2019 David Gouveia, MIT. Jonathan Waller의 [JLPT Resources](http://www.tanos.co.uk/jlpt/)에 바탕을 둔 N5~N1 급수. |
 | [CJKVI IDS](https://github.com/cjkvi/cjkvi-ids) | 한자 구조(IDS)에서 부품을 추출. |
+| [Klee One](https://github.com/google/fonts/tree/main/ofl/kleeone), [Galmuri](https://github.com/quiple/galmuri), [Gothic A1](https://github.com/google/fonts/tree/main/ofl/gothica1) | 한자·가나, 한글 제목, 한글 본문 글꼴. 필요한 글리프만 추렸습니다. SIL Open Font License 1.1. |
 | [Noto Sans JP](https://github.com/google/fonts/tree/main/ofl/notosansjp) | 학습 자료에 필요한 글리프를 추려 로컬 글꼴로 제공합니다. [SIL Open Font License 1.1](assets/OFL.txt). |
 
 ## 정확성과 검수
