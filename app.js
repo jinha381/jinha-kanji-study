@@ -27,7 +27,7 @@ function save() {
 // 픽셀 스티커 (scripts/stickers.py 가 그린다)
 const px = (name, cls='') => '<img class="px '+cls+'" src="assets/px/'+name+'.png" alt="">';
 const OK = px('heart-s','mark'), NO = px('broken-s','mark');
-const CHARM = {5:'heart', 4:'ribbon', 3:'cat', 2:'bunny', 1:'crown'};
+const CHARM = {5:'heart-s', 4:'ribbon', 3:'cat', 2:'bunny', 1:'crown'};
 const known = c => !!state.progress[c.char]?.ok;
 const isDue = c => (state.progress[c.char]?.due ?? Infinity) <= Date.now();
 function mark(card, ok) {
