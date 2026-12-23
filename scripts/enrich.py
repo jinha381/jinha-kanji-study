@@ -41,9 +41,6 @@ def jamo(s):
 def ro(s): return '로' if jamo(s)[2] in (0, 8) else '으로'
 def i_ga(s): return '이' if jamo(s)[2] else '가'
 
-# 드문 읽기나 가타카나 표기를 흔한 읽기로 바꾼다
-READING_FIX = {'忠実': 'ちゅうじつ', '貴方': 'あなた', '下手': 'へた', '親父': 'おやじ', '寡婦': 'かふ', '水泡': 'すいほう', '浮腫': 'ふしゅ',
-               '百合': 'ゆり', '眼鏡': 'めがね', '煙草': 'たばこ', '雪崩': 'なだれ', '剃刀': 'かみそり', '小火': 'ぼや'}
 KANJI = re.compile(r'[㐀-鿿𠀀-𯿿々]+')
 def hira(s): return ''.join(chr(ord(x)-96) if 'ァ' <= x <= 'ヶ' else x for x in s)
 VOICED = {**dict(zip('かきくけこさしすせそたちつてと', 'がぎぐげござじずぜぞだぢづでど')), **dict(zip('はひふへほ', 'ばびぶべぼ'))}
@@ -102,8 +99,13 @@ def main(raw):
         if line and line[0] != '#':
             c, p, s = line.split('|')
             hand[c] = (p.strip(), s)
-    for d in cards:
-        for e in d['examples']: e['reading'] = READING_FIX.get(e['word'], e['reading'])
+    # 예시 단어와 한국어 뜻 (직접 고치려면 examples.tsv)
+    words = collections.defaultdict(list)
+    for line in (here/'examples.tsv').read_text('utf8').splitlines():
+        if line and line[0] != '#':
+            c, w, r, m = line.split('\t')
+            words[c].append({'word': w, 'reading': r, 'meaning': m})
+    for d in cards: d['examples'] = words[d['char']] or d['examples']
     info = json.loads(read(raw, 'kd.json').read_text('utf8'))
     ids = {}
     for line in read(raw, 'ids.txt').read_text('utf8').splitlines():
@@ -250,7 +252,7 @@ def main(raw):
     (ROOT/'data/kanji.json').write_text(json.dumps(cards, ensure_ascii=False, indent=1)+'\n', 'utf8')
     keep = 'char kr_hunum kr_traditional on kun examples origin origin_source caution grade jlpt parts story radical radical_form radical_name'.split()
     slim = [{k: d[k] for k in keep if d[k] is not None} for d in cards]
-    for d in slim: d['examples'] = [furigana(e['word'], e['reading'], by) for e in d['examples']]
+    for d in slim: d['examples'] = [[furigana(e['word'], e['reading'], by), e['meaning']] for e in d['examples']]
     (ROOT/'data/cards.js').write_text('window.CARDS='+json.dumps(slim, ensure_ascii=False, separators=(',', ':'))+';\n', 'utf8')
     print(sorted(stats.items()))
 

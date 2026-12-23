@@ -18,7 +18,7 @@ N5~N1 급수를 고르면 부수별 묶음이 나옵니다. 묶음마다 카드�
 
 | 자료 | 사용 범위와 고지 |
 |---|---|
-| [EDRDG KANJIDIC2](https://www.edrdg.org/wiki/KANJIDIC_Project.html), [EDICT2](https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html) | © Electronic Dictionary Research and Development Group. 상용한자 및 학년, 일본어 음훈, **구** JLPT 급수, 어휘와 읽기. [EDRDG 라이선스 · CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html). |
+| [EDRDG KANJIDIC2](https://www.edrdg.org/wiki/KANJIDIC_Project.html), [EDICT2](https://www.edrdg.org/wiki/JMdict-EDICT_Dictionary_Project.html) | © Electronic Dictionary Research and Development Group. 상용한자 및 학년, 일본어 음훈, **구** JLPT 급수, 어휘와 읽기. 예시 단어는 JMdict의 상용 표시와 [wordfreq](https://github.com/rspeer/wordfreq) 빈도로 골랐습니다. [EDRDG 라이선스 · CC BY-SA 4.0](https://www.edrdg.org/edrdg/licence.html). |
 | [KRADFILE / RADKFILE](https://www.edrdg.org/krad/kradinf.html) | Michael Raine, Jim Breen, EDRDG 외 기여자. KRADFILE 및 KRADFILE2의 시각적 검색 부품을 추출하고 대용 부호를 변환했습니다. 부품 목록에는 중첩된 모양도 있습니다. 일부 표제자는 편집한 분해를 씁니다. [EDRDG 라이선스](https://www.edrdg.org/edrdg/licence.html). |
 | [libhangul 한자 사전](https://github.com/libhangul/libhangul/blob/master/data/hanja/hanja.txt) | © 2005, 2006 Choe Hwanjin. 한국 훈음을 선별하고 일부 대표 훈음과 부품 이름을 보완했습니다. [파일에 적용된 BSD 3-Clause 고지](assets/libhangul-license.txt). |
 | [Unicode Unihan 17.0](https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip) | © Unicode, Inc. kJoyoKanji의 2010 집합 대조, kTraditionalVariant와 kHangul로 한국 대응자 후보 선별. [Unicode 라이선스](assets/Unicode-License.txt). |
@@ -34,7 +34,7 @@ N5~N1 급수를 고르면 부수별 묶음이 나옵니다. 묶음마다 카드�
 
 KANJIDIC2의 grade 1~6 및 8에서 추출한 **글자 집합 전체**를 Unihan의 2010년 상용한자 집합과 대조합니다. KANJIDIC2에 기재된 일본어 독음에는 상용한자표 밖의 독음도 포함됩니다. 현행 JLPT는 공식 한자 목록을 공개하지 않으므로 N5~N1 급수는 널리 쓰이는 비공식 목록입니다. 그 목록에 없는 172자는 구 급수를 참고해 넣었고, 근거가 없으면 N1에 넣었습니다(jlpt_listed: false).
 
-출처를 대조해 수록한 항목만 어원으로 표시합니다. 한 줄 풀이는 외우기 위한 설명이며 학술적 어원과 다를 수 있습니다. N5~N3은 대부분 `scripts/principles.txt`에 직접 썼고, 나머지는 소리 부품이 있을 때만 자동으로 만들었습니다. 소리 표시는 한국 한자음 비교로 정한 것입니다. 훈음 보완은 `scripts/gloss_fixes.txt`에 있습니다. 모든 카드는 개별 인적 검수 전이므로 reviewed 값이 false입니다. 정자, 다의자 훈음, 예시의 대표성은 [무작위 30자 검수 리포트](review_sample.md)에서 대조할 수 있습니다.
+출처를 대조해 수록한 항목만 어원으로 표시합니다. 한 줄 풀이는 외우기 위한 설명이며 학술적 어원과 다를 수 있습니다. N5~N3은 대부분 `scripts/principles.txt`에 직접 썼고, 나머지는 소리 부품이 있을 때만 자동으로 만들었습니다. 소리 표시는 한국 한자음 비교로 정한 것입니다. 훈음 보완은 `scripts/gloss_fixes.txt`에 있습니다. 예시 단어의 한국어 뜻은 새로 쓴 것이며 `scripts/examples.tsv`에서 고칠 수 있습니다. 모든 카드는 개별 인적 검수 전이므로 reviewed 값이 false입니다. 정자, 다의자 훈음, 예시의 대표성은 [무작위 30자 검수 리포트](review_sample.md)에서 대조할 수 있습니다.
 
 ## 원자료에서 다시 만들기
 

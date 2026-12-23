@@ -104,7 +104,7 @@ function kun(c, max=6) {
 }
 const trad = c => c.kr_traditional!==c.char ? '<span class="trad">정자 <b>'+esc(c.kr_traditional)+'</b></span>' : '';
 const face = c => '<div class="cell front" lang="ja">'+esc(c.char)+'</div>';
-const ruby = e => '<span class="word" lang="ja">'+e.map(([b,r]) => r ? '<ruby>'+esc(b)+'<rt>'+esc(r)+'</rt></ruby>' : esc(b)).join('')+'</span>';
+const ruby = ([w,m]) => '<div class="word"><span lang="ja">'+w.map(([b,r]) => r ? '<ruby>'+esc(b)+'<rt>'+esc(r)+'</rt></ruby>' : esc(b)).join('')+'</span><small>'+esc(m)+'</small></div>';
 // 뒷면: 읽는 법이 먼저 보이고, 카드 안에서 내리면 원리가 나온다
 function backside(c) {
   const why = equation(c)+(c.story?'<p class="story">'+esc(c.story)+'</p>':'')+family(c);
