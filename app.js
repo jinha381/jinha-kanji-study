@@ -5,8 +5,8 @@ const storeKey = 'jinha-kanji-study:v1';
 const DAY = 86400000, LEVELS = [5,4,3,2,1];
 const cards = window.CARDS || [];
 const byChar = new Map(cards.map(c => [c.char, c]));
-let state = {version:2, level:5, direction:'ja', open:false, progress:{}};
-let decks = [], deck = null, list = [], pos = 0, flipped = false, tab = 'why', mode = 'card', limit = 60;
+let state = {version:2, level:5, open:false, progress:{}};
+let decks = [], deck = null, list = [], pos = 0, flipped = false, mode = 'card', limit = 60;
 const marks = new Map();            // 이번 회차에 표시한 결과
 
 /* ---------- 진도 ---------- */
@@ -18,7 +18,7 @@ function restore(obj) {
     if (!byChar.has(c) || !p || !Number.isInteger(p.box) || p.box<1 || p.box>5 || !Number.isSafeInteger(p.due) || p.due<0) bad();
     progress[c] = {box:p.box, due:p.due, ok: obj.version===1 ? p.box>1 : !!p.ok};
   }
-  return {version:2, level:LEVELS.includes(obj.level)?obj.level:5, direction:obj.direction==='kr'?'kr':'ja', open:!!obj.open, progress};
+  return {version:2, level:LEVELS.includes(obj.level)?obj.level:5, open:!!obj.open, progress};
 }
 function save() {
   try { localStorage.setItem(storeKey, JSON.stringify(state)); }
@@ -103,27 +103,21 @@ function kun(c, max=6) {
   return [...new Set(c.kun.map(s => s.replace(/-/g,'')))].slice(0,max).map(s => { const [k,o]=s.split('.'); return '<span class="nb">'+esc(k)+(o?'<i>'+esc(o)+'</i>':'')+'</span>'; }).join(', ') || '없음';
 }
 const trad = c => c.kr_traditional!==c.char ? '<span class="trad">정자 <b>'+esc(c.kr_traditional)+'</b></span>' : '';
-function face(c) {
-  return state.direction==='kr' ? '<div class="front kr">'+esc(c.kr_hunum)+'</div>' : '<div class="cell front" lang="ja">'+esc(c.char)+'</div>';
-}
-const TABS = {why:'원리', read:'읽는 법', write:'쓰는 법'};
+const face = c => '<div class="cell front" lang="ja">'+esc(c.char)+'</div>';
 const ruby = e => '<span class="word" lang="ja">'+e.map(([b,r]) => r ? '<ruby>'+esc(b)+'<rt>'+esc(r)+'</rt></ruby>' : esc(b)).join('')+'</span>';
-function pane(c) {
-  if (tab==='why') return (equation(c) || '<p class="whole">나누지 않고 통째로 외우는 글자</p>')+(c.story?'<p class="story">'+esc(c.story)+'</p>':'')+family(c);
-  if (tab==='read') return '<dl class="readings"><dt>음독</dt><dd lang="ja">'+(esc(c.on.join(', '))||'없음')+'</dd><dt>훈독</dt><dd lang="ja">'+kun(c)+'</dd></dl>'+
-    '<h3>단어</h3><div class="words">'+c.examples.map(ruby).join('')+'</div>';
-  return '<p class="story">'+esc(c.caution)+'</p>'+(c.origin?'<p class="story">어원: '+esc(c.origin)+' <a href="'+esc(c.origin_source)+'" target="_blank" rel="noopener">출처</a></p>':'');
-}
+// 뒷면: 읽는 법이 먼저 보이고, 카드 안에서 내리면 원리가 나온다
 function backside(c) {
-  return '<div class="top"><div class="cell glyph" lang="ja">'+esc(c.char)+'</div><h2>'+esc(c.kr_hunum)+' '+trad(c)+'</h2></div>'+
-    '<div class="tabs" role="group" aria-label="볼 내용">'+Object.entries(TABS).map(([k,v])=>'<button data-tab="'+k+'" aria-pressed="'+(k===tab)+'">'+v+'</button>').join('')+'</div>'+
-    '<div class="pane">'+pane(c)+'</div>';
+  const why = equation(c)+(c.story?'<p class="story">'+esc(c.story)+'</p>':'')+family(c);
+  return '<div class="pane"><section class="reading"><div class="top"><div class="cell glyph" lang="ja">'+esc(c.char)+'</div>'+
+    '<dl class="readings"><dt>음독</dt><dd lang="ja">'+(esc(c.on.join(', '))||'없음')+'</dd><dt>훈독</dt><dd lang="ja">'+kun(c)+'</dd></dl></div>'+
+    '<div class="words">'+c.examples.map(ruby).join('')+'</div></section>'+
+    '<section class="why"><button class="more">원리 <span aria-hidden="true">↓</span></button>'+(why||'<p class="whole">나누지 않고 통째로 외우는 글자</p>')+'</section></div>';
 }
 
 /* ---------- 카드 넘기기 ---------- */
 function openDeck(d, title) {
   deck = d; list = [...d.cards]; pos = 0; flipped = state.open; marks.clear();
-  $('deckTitle').innerHTML = title; $('direction').value = state.direction; $('open').checked = state.open;
+  $('deckTitle').innerHTML = title; $('open').checked = state.open;
   setMode('card');
 }
 function setMode(m) {
@@ -160,17 +154,10 @@ function render(dir) {
   $('strip').innerHTML = list.map((x,i) => { const m = marks.has(x.char)?marks.get(x.char):state.progress[x.char]?.ok;
     return '<button lang="ja" data-i="'+i+'"'+(i===pos?' aria-current="true"':'')+' class="'+(m===true?'ok':m===false?'no':'')+'">'+esc(x.char)+(m===true?OK:m===false?NO:'')+'</button>'; }).join('');
 }
-// 누를 때마다 앞면 → 원리 → 읽는 법 → 앞면. 펼친 채로 넘길 때는 원리와 읽는 법만 오간다
-function flip() {
-  if (pos>=list.length) return;
-  if (!flipped) { flipped=true; tab='why'; }
-  else if (tab==='why') tab='read';
-  else { tab='why'; flipped=state.open; }
-  render();
-}
+function flip() { if (pos<list.length) { flipped=!flipped; render(); } }
 function go(d) {
   const to = pos+d; if (to<0 || to>list.length) return;
-  pos = to; flipped = state.open; if (!flipped || tab==='write') tab = 'why'; render(d);
+  pos = to; flipped = state.open; render(d);
 }
 function answer(ok) { if (!flipped || pos>=list.length) return; mark(list[pos], ok); go(1);
   // 채점 자국을 잠깐 보여 준다. 다음 카드 조작을 막지 않는다
@@ -179,7 +166,6 @@ function answer(ok) { if (!flipped || pos>=list.length) return; mark(list[pos], 
 
 $('prev').onclick=()=>go(-1); $('next').onclick=()=>go(1);
 $('strip').onclick=e=>{ const b=e.target.closest('[data-i]'); if(b){ const i=+b.dataset.i, d=i-pos; pos=i; flipped=state.open; render(d); } };
-$('direction').onchange=e=>{ state.direction=e.target.value; save(); render(); };
 $('open').onchange=e=>{ state.open=e.target.checked; flipped=state.open; save(); render(); };
 $('cardMode').onclick=()=>setMode('card'); $('tableMode').onclick=()=>setMode('table');
 
@@ -188,6 +174,7 @@ document.addEventListener('keydown', e => {
   if (e.key==='ArrowRight') go(1);
   else if (e.key==='ArrowLeft') go(-1);
   else if (e.code==='Space' && !e.target.closest('a,button')) flip();
+  else if ((e.key==='ArrowDown' || e.key==='ArrowUp') && flipped && pos<list.length) document.querySelector('#card .pane').scrollBy({top: e.key==='ArrowDown'?160:-160, behavior:'smooth'});
   else if (e.key==='1') answer(false);
   else if (e.key==='2') answer(true);
   else return;
@@ -209,7 +196,7 @@ function drop(cancel) {
   if (!cancel && Math.abs(dx)>60) go(dx<0?1:-1);
 }
 cardEl.addEventListener('pointerup', ()=>drop(false)); cardEl.addEventListener('pointercancel', ()=>drop(true));
-cardEl.addEventListener('click', e => { if (dragged) { dragged=false; return; } const t=e.target.closest('[data-tab]'); if (t) { tab=t.dataset.tab; render(); return; } if (e.target.closest('a,button') || String(getSelection())) return; flip(); });
+cardEl.addEventListener('click', e => { if (dragged) { dragged=false; return; } const m=e.target.closest('.more'); if (m) { const q=m.closest('.pane'); q.scrollTo({top: q.scrollTop>20 ? 0 : m.offsetTop, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}); return; } if (e.target.closest('a,button') || String(getSelection())) return; flip(); });
 
 /* ---------- 표로 보기 ---------- */
 function rows(cs) {
