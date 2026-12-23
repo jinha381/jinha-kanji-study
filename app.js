@@ -1,146 +1,256 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const jp = s => '<span lang="ja">'+esc(s)+'</span>';
 const storeKey = 'jinha-kanji-study:v1';
-const steps = ['훈음','읽기','한자','원리'];
-const day = 86400000;
-let cards = [], byChar, decks = [], queue = [], current, phase = 0, total = 0, single = false, limit = 60;
-let state = {version:1, order:'grade', deck:0, direction:'kr', seed:Math.floor(Math.random()*2147483646)+1, progress:{}};
+const DAY = 86400000, LEVELS = [5,4,3,2,1];
+const cards = window.CARDS || [];
+const byChar = new Map(cards.map(c => [c.char, c]));
+let state = {version:2, level:5, direction:'ja', open:false, progress:{}};
+let decks = [], deck = null, list = [], pos = 0, flipped = false, mode = 'card', limit = 60;
+const marks = new Map();            // 이번 회차에 표시한 결과
+
+/* ---------- 진도 ---------- */
 function restore(obj) {
-  if (!obj || obj.version !== 1 || !['grade','jlpt','random'].includes(obj.order) || !['kr','ja'].includes(obj.direction) ||
-      !Number.isInteger(obj.deck) || obj.deck<0 || obj.deck>42 || !Number.isInteger(obj.seed) || obj.seed<1 || obj.seed>=2147483647 ||
-      !obj.progress || Array.isArray(obj.progress) || typeof obj.progress!=='object') throw Error('진도 파일 형식을 확인해 주세요.');
+  const bad = () => { throw Error('진도 파일 형식을 확인해 주세요.'); };
+  if (!obj || ![1,2].includes(obj.version) || !obj.progress || typeof obj.progress !== 'object' || Array.isArray(obj.progress)) bad();
   const progress = {};
   for (const [c,p] of Object.entries(obj.progress)) {
-    if (!byChar.has(c) || !p || !Number.isInteger(p.box) || p.box<1 || p.box>5 || !Number.isSafeInteger(p.due) || p.due<0) throw Error('카드 진도 값이 올바르지 않습니다.');
-    progress[c]={box:p.box,due:p.due};
+    if (!byChar.has(c) || !p || !Number.isInteger(p.box) || p.box<1 || p.box>5 || !Number.isSafeInteger(p.due) || p.due<0) bad();
+    progress[c] = {box:p.box, due:p.due, ok: obj.version===1 ? p.box>1 : !!p.ok};
   }
-  return {version:1,order:obj.order,deck:obj.deck,direction:obj.direction,seed:obj.seed,progress};
+  return {version:2, level:LEVELS.includes(obj.level)?obj.level:5, direction:obj.direction==='kr'?'kr':'ja', open:!!obj.open, progress};
 }
 function save() {
-  try {localStorage.setItem(storeKey,JSON.stringify(state));}
-  catch { $('status').textContent='이 브라우저에 진도를 저장할 수 없습니다. 진도 백업에서 JSON으로 내보내 주세요.'; }
+  try { localStorage.setItem(storeKey, JSON.stringify(state)); }
+  catch { $('status').textContent = '이 브라우저에 진도를 저장할 수 없어요. 진도를 파일로 내보내 주세요.'; }
 }
-function prepare() {
-  const sorted=[...cards];
-  if(state.order==='jlpt') sorted.sort((a,b)=>(b.old_jlpt??0)-(a.old_jlpt??0)||a.grade-b.grade);
-  if(state.order==='random') {
-    let s=state.seed;
-    for(let i=sorted.length-1;i>0;i--){s=s*16807%2147483647; const j=Math.floor(s/2147483647*(i+1)); [sorted[i],sorted[j]]=[sorted[j],sorted[i]];}
+const known = c => !!state.progress[c.char]?.ok;
+const isDue = c => (state.progress[c.char]?.due ?? Infinity) <= Date.now();
+function mark(card, ok) {
+  const old = state.progress[card.char]?.box ?? 0;
+  const box = ok ? Math.min(5, old+1) : 1;
+  state.progress[card.char] = {box, ok, due: Date.now() + (ok ? [1,3,7,14,30][box-1]*DAY : 10*60000)};
+  marks.set(card.char, ok); save();
+}
+
+/* ---------- 급수 > 부수 묶음 ---------- */
+function buildDecks(level) {
+  const groups = new Map();
+  for (const c of cards) if (c.jlpt === level) {
+    if (!groups.has(c.radical)) groups.set(c.radical, []);
+    groups.get(c.radical).push(c);
   }
-  decks=[];
-  for(let i=0;i<sorted.length;i+=50) decks.push(sorted.slice(i,i+50));
-  $('order').value=state.order; $('direction').value=state.direction;
-  $('deck').replaceChildren(...decks.map((d,i)=>new Option('덱 '+String(i+1).padStart(2,'0')+' · '+d.length+'자',i)));
-  $('deck').value=state.deck;
-  begin();
-}
-function begin(practice=false) {
-  single=false;
-  const deck=decks[state.deck],now=Date.now();
-  queue=deck.filter(c=>practice || !state.progress[c.char] || state.progress[c.char].due<=now);
-  if(!practice) queue.sort((a,b)=>(state.progress[a.char]?.due??Infinity)-(state.progress[b.char]?.due??Infinity));
-  total=queue.length; next();
-}
-function next(){ current=queue.shift();phase=0;render(); }
-function showSearch(on) {
-  $('search').hidden=!on; $('study').hidden=on;
-  $('searchTab').classList.toggle('active',on); $('studyTab').classList.toggle('active',!on);
-  $('title').textContent=on?'한자 검색':'한자 학습실';
-  if(on){find();$('query').focus();}
-}
-function readings(d){
-  const kun=d.kun.map(s=>{const [k,ok]=s.split('.');return esc(k)+(ok?'<u>'+esc(ok)+'</u>':'');}).join(' · ');
-  return '<div class="reading"><b>음독</b>'+jp(d.on.join(' · ')||'—')+'</div><div class="reading"><b>훈독</b><span lang="ja">'+(kun||'—')+'</span>'+(d.kun.some(k=>k.includes('.'))?' <small>밑줄은 오쿠리가나</small>':'')+'</div><div class="words">'+d.examples.map(e=>'<span class="word" lang="ja">'+esc(e.word)+'<small>'+esc(e.reading)+'</small></span>').join('')+'</div>';
-}
-function glyph(d){
-  return '<span class="glyph" lang="ja">'+esc(d.char)+'</span>'+(d.kr_traditional!==d.char?'<span class="traditional" lang="ko">'+esc(d.kr_traditional)+' <small>한국 정자</small></span>':'');
-}
-function details(d){
-  const parts=d.components.map(p=>jp(p.char)+' '+esc(p.kr_hunum)).join(' + ');
-  return '<p class="note"><b>부품</b>'+parts+'</p>'+
-    (d.origin?'<p class="note"><b>어원</b>'+esc(d.origin)+' <a href="'+esc(d.origin_source)+'" target="_blank" rel="noopener">출처</a></p>':'')+
-    '<p class="note"><b>암기 연상</b>'+esc(d.mnemonic)+'</p><p class="note"><b>쓸 때 주의</b>'+esc(d.caution)+'</p>';
-}
-function render(){
-  const i=total-queue.length;
-  $('deckLabel').textContent=single?'검색한 카드':'덱 '+String(state.deck+1).padStart(2,'0');
-  $('counter').textContent=current?i+' / '+total:'학습 완료';
-  $('meter').style.width=(current?(i-1)/total*100:100)+'%';
-  $('learned').textContent=Object.keys(state.progress).length.toLocaleString()+' / 2,136';
-  const flow=state.direction==='kr'?steps:['한자','읽기','훈음','원리'];
-  $('steps').innerHTML=flow.map((s,i)=>i===phase && current?'<b>'+s+'</b>':'<span>'+s+'</span>').join('');
-  const actions=$('actions');
-  if(!current){
-    const due=Math.min(...decks[state.deck].map(c=>state.progress[c.char]?.due??Infinity));
-    $('cardBody').innerHTML='<h2>이번 학습을 마쳤어요</h2><p class="small">'+(single?'다른 글자도 찾아볼 수 있어요.':Number.isFinite(due)?'다음 복습 '+esc(new Date(due).toLocaleString('ko-KR')):'현재 덱을 다시 연습할 수 있어요.')+'</p>';
-    actions.innerHTML='<button class="primary" id="again">'+(single?'검색으로 돌아가기':'현재 덱 전체 연습')+'</button>';
-    $('again').onclick=()=>single?showSearch(true):begin(true); return;
+  const big = [], small = [];
+  for (const [r,g] of groups) (g.length >= 4 ? big : small).push([r,g]);
+  big.sort((a,b) => b[1].length-a[1].length); small.sort((a,b) => b[1].length-a[1].length);
+  const out = [];
+  for (const [r,g] of big) {
+    // 같은 소리 부품끼리 붙여 놓는다
+    const key = c => c.parts.find(p => p[2]==='s'||p[2]==='n')?.[0] ?? '\uffff';
+    g.sort((a,b) => key(a)<key(b)?-1:key(a)>key(b)?1:0);
+    const n = Math.ceil(g.length/20), size = Math.ceil(g.length/n);
+    for (let i=0;i<n;i++) out.push({glyphs:forms(g), name:g[0].radical_name+(n>1?' '+(i+1):''), cards:g.slice(i*size,(i+1)*size)});
   }
-  const d=current, reverse=state.direction==='ja';
-  const prompt=reverse?glyph(d):esc(d.kr_hunum);
-  let body='<span class="hint">'+flow[phase]+'</span>';
-  if(phase===0) body+='<h2 class="face">'+prompt+'</h2>';
-  else{
-    body+='<div class="small">'+(reverse?jp(d.char):esc(d.kr_hunum))+'</div>'+readings(d);
-    if(phase>=2) body+=reverse?'<h2>'+esc(d.kr_hunum)+'</h2>'+ (d.kr_traditional!==d.char?'<p>한국 정자 '+esc(d.kr_traditional)+'</p>':''):'<div>'+glyph(d)+'</div>';
-    if(phase===3) body+=details(d);
+  let pool = [];
+  const flush = () => { if (pool.length) out.push({glyphs:[...new Set(pool.map(c=>c.radical_form))], name:'여러 부수', mixed:true, cards:pool}); pool=[]; };
+  for (const [,g] of small) { if (pool.length+g.length>14) flush(); pool.push(...g); }
+  flush();
+  return out;
+}
+function forms(g) {
+  const count = {};
+  g.forEach(c => count[c.radical_form]=(count[c.radical_form]||0)+1);
+  return Object.keys(count).sort((a,b)=>count[b]-count[a]).slice(0,2);
+}
+function showHome() {
+  decks = buildDecks(state.level);
+  $('levels').innerHTML = LEVELS.map(l => {
+    const g = cards.filter(c => c.jlpt===l), k = g.filter(known).length;
+    return '<button data-level="'+l+'" aria-pressed="'+(l===state.level)+'"><b>N'+l+'</b><span>'+k+' / '+g.length.toLocaleString()+'</span></button>';
+  }).join('');
+  const due = cards.filter(c => c.jlpt===state.level && isDue(c));
+  $('summary').innerHTML = '<h2>N'+state.level+' 부수별 묶음</h2>'+(due.length?'<a class="primary" href="#N'+state.level+'/review">복습할 카드 '+due.length+'장</a>':'');
+  $('decks').innerHTML = decks.map((d,i) => {
+    const k = d.cards.filter(known).length;
+    return '<a class="tile'+(d.mixed?' mixed':'')+'" href="#N'+state.level+'/'+(i+1)+'"><span class="rad" lang="ja">'+esc(d.glyphs.slice(0,d.mixed?4:2).join(' '))+'</span><span class="tname">'+esc(d.name)+'</span>'+
+      '<span class="preview" lang="ja">'+esc(d.cards.slice(0,8).map(c=>c.char).join(''))+'</span><span class="tcount">'+k+' / '+d.cards.length+'</span><i style="width:'+k/d.cards.length*100+'%"></i></a>';
+  }).join('');
+}
+
+/* ---------- 카드 내용 ---------- */
+const families = new Map();
+for (const c of cards) for (const p of c.parts) if (p[2]==='s'||p[2]==='n') {
+  if (!families.has(p[0])) families.set(p[0], []);
+  families.get(p[0]).push(c);
+}
+const ROLE = {r:'뜻', s:'소리', n:'비슷한 소리'};
+function equation(c) {
+  if (!c.parts.length) return '';
+  return '<div class="eq">'+c.parts.map(([g,name,role]) =>
+    '<span class="part '+(role?'r-'+role:'')+'">'+(role?'<em>'+ROLE[role]+'</em>':'')+(g?'<b lang="ja">'+esc(g)+'</b>':'<b class="blank">⋯</b>')+'<small>'+esc(name)+'</small></span>').join('<span class="op">+</span>')+'</div>';
+}
+function family(c) {
+  const p = c.parts.find(p => p[2]==='s'||p[2]==='n'); if (!p) return '';
+  const g = families.get(p[0]).filter(x => x!==c).sort((a,b)=>b.jlpt-a.jlpt).slice(0,8);
+  if (!g.length) return '';
+  return '<div class="family"><h3><span lang="ja">'+esc(p[0])+'</span> 소리 가족</h3>'+g.map(x=>'<span><b lang="ja">'+esc(x.char)+'</b>'+esc(x.kr_hunum)+'</span>').join('')+'</div>';
+}
+function kun(c, max=6) {
+  return c.kun.slice(0,max).map(s => { const [k,o]=s.replace(/-/g,'').split('.'); return '<span class="nb">'+esc(k)+(o?'<i>'+esc(o)+'</i>':'')+'</span>'; }).join(', ') || '없음';
+}
+const trad = c => c.kr_traditional!==c.char ? '<span class="trad">정자 <b>'+esc(c.kr_traditional)+'</b></span>' : '';
+function face(c) {
+  return state.direction==='kr' ? '<div class="front kr">'+esc(c.kr_hunum)+'</div>' : '<div class="front" lang="ja">'+esc(c.char)+'</div>';
+}
+function backside(c) {
+  return '<div class="top"><div class="glyph" lang="ja">'+esc(c.char)+'</div><div class="read"><h2>'+esc(c.kr_hunum)+' '+trad(c)+'</h2>'+
+    '<p><small>음독</small><span lang="ja">'+(esc(c.on.join(', '))||'없음')+'</span></p><p><small>훈독</small><span lang="ja">'+kun(c)+'</span></p></div></div>'+
+    (c.parts.length||c.story?'<div class="why">'+equation(c)+(c.story?'<p class="story">'+esc(c.story)+'</p>':'')+'</div>':'')+
+    family(c)+
+    '<div class="words">'+c.examples.map(e=>'<span lang="ja"><b>'+esc(e.word)+'</b> '+esc(e.reading)+'</span>').join('')+'</div>'+
+    '<details class="write"><summary>쓰는 법</summary><p>'+esc(c.caution)+'</p>'+(c.origin?'<p>어원: '+esc(c.origin)+' <a href="'+esc(c.origin_source)+'" target="_blank" rel="noopener">출처</a></p>':'')+'</details>';
+}
+
+/* ---------- 카드 넘기기 ---------- */
+function openDeck(d, title) {
+  deck = d; list = [...d.cards]; pos = 0; flipped = state.open; marks.clear();
+  $('deckTitle').innerHTML = title; $('direction').value = state.direction; $('open').checked = state.open;
+  setMode('card');
+}
+function setMode(m) {
+  mode = m; const t = m==='table';
+  $('player').hidden = t; $('table').hidden = !t;
+  $('cardMode').setAttribute('aria-pressed', !t); $('tableMode').setAttribute('aria-pressed', t);
+  if (t) renderTable(); else render();
+}
+function render(dir) {
+  const done = pos >= list.length, c = list[pos], el = $('card');
+  $('counter').textContent = done ? '끝' : (pos+1)+' / '+list.length;
+  el.className = done ? 'done' : flipped ? 'back' : 'front-side';
+  $('prev').disabled = pos===0; $('next').disabled = done;
+  if (done) {
+    const no = list.filter(x => marks.get(x.char)===false), yes = list.filter(x => marks.get(x.char)===true).length;
+    const i = decks.indexOf(deck), nxt = i>=0 ? decks[i+1] : null;
+    el.innerHTML = '<h2>'+list.length+'장을 다 봤어요</h2><p>외웠어요 '+yes+'장, 모르겠어요 '+no.length+'장</p><div class="after">'+
+      (no.length?'<button class="primary" id="retry">모르는 '+no.length+'장만 다시</button>':'')+
+      '<button class="plain" id="again">처음부터 다시</button>'+(nxt?'<a class="plain" href="#N'+state.level+'/'+(i+2)+'">다음 묶음: '+esc(nxt.glyphs.slice(0,3).join(' ')+' '+nxt.name)+'</a>':'')+'</div>';
+    const restart = l => { list=l; pos=0; flipped=state.open; marks.clear(); render(); };
+    if (no.length) $('retry').onclick = () => restart(no);
+    $('again').onclick = () => restart([...deck.cards]);
+    $('middle').innerHTML = '';
+  } else {
+    el.innerHTML = flipped ? backside(c) : face(c)+'<p class="tap">눌러서 뒤집기</p>';
+    $('middle').innerHTML = flipped
+      ? '<button id="no">모르겠어요</button><button id="yes">외웠어요</button>'
+      : '<button id="flip" class="primary">뒤집기</button>';
+    if (flipped) { $('no').onclick=()=>answer(false); $('yes').onclick=()=>answer(true); } else $('flip').onclick=flip;
   }
-  body+='<div class="meta"><span>'+(d.grade===8?'중학교 이상':d.grade+'학년')+'</span><span>'+(d.old_jlpt?'구 JLPT '+d.old_jlpt+'급':'구 JLPT 미분류')+'</span>'+(d.reviewed?'':'<span class="seal">검수 전</span>')+'</div>';
-  $('cardBody').innerHTML=body;
-  if(phase<3){actions.innerHTML='<button class="primary" id="reveal">'+flow[phase+1]+' 펼치기 <small>Space</small></button>';$('reveal').onclick=advance;}
-  else {actions.innerHTML='<div class="grades"><button class="grade" data-grade="0">몰랐음</button><button class="grade" data-grade="1">애매함</button><button class="grade" data-grade="2">알았음</button></div><p class="swipe">스와이프　← 몰랐음　↑ 애매함　→ 알았음</p>';
-    actions.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>grade(Number(b.dataset.grade)));}
+  if (dir) { el.classList.add(dir>0?'from-right':'from-left'); }
+  $('strip').innerHTML = list.map((x,i) => { const m = marks.has(x.char)?marks.get(x.char):state.progress[x.char]?.ok;
+    return '<button lang="ja" data-i="'+i+'"'+(i===pos?' aria-current="true"':'')+' class="'+(m===true?'ok':m===false?'no':'')+'">'+esc(x.char)+'</button>'; }).join('');
 }
-function advance(){if(current && phase<3){phase++;render();}}
-function grade(value){
-  if(!current || phase!==3)return;
-  const old=state.progress[current.char]?.box??0;
-  const box=value===0?1:value===1?Math.max(1,old):Math.min(5,old+1);
-  const delay=value===0?10*60000:value===1?day:[1,3,7,14,30][box-1]*day;
-  state.progress[current.char]={box,due:Date.now()+delay};save();next();
+function flip() { if (pos<list.length) { flipped=!flipped; render(); } }
+function go(d) {
+  const to = pos+d; if (to<0 || to>list.length) return;
+  pos = to; flipped = state.open; render(d);
 }
-function normalize(s){return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[.\s-]/g,'');}
-let index=[];
-function find(){
-  const q=normalize($('query').value);
-  const hits=index.filter(x=>!q||x.terms.some(t=>t.includes(q)));
-  $('found').textContent=hits.length.toLocaleString()+'자';
-  $('results').innerHTML=hits.slice(0,limit).map(({card:d})=>'<button class="result" data-char="'+esc(d.char)+'"><b lang="ja">'+esc(d.char)+'</b>'+esc(d.kr_hunum)+'</button>').join('');
-  $('more').hidden=limit>=hits.length;
+function answer(ok) { if (!flipped || pos>=list.length) return; mark(list[pos], ok); go(1); }
+
+$('prev').onclick=()=>go(-1); $('next').onclick=()=>go(1);
+$('strip').onclick=e=>{ const b=e.target.closest('[data-i]'); if(b){ const i=+b.dataset.i, d=i-pos; pos=i; flipped=state.open; render(d); } };
+$('direction').onchange=e=>{ state.direction=e.target.value; save(); render(); };
+$('open').onchange=e=>{ state.open=e.target.checked; flipped=state.open; save(); render(); };
+$('cardMode').onclick=()=>setMode('card'); $('tableMode').onclick=()=>setMode('table');
+
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('deck').hidden || mode!=='card' || e.target.closest('input,select,summary')) return;
+  if (e.key==='ArrowRight') go(1);
+  else if (e.key==='ArrowLeft') go(-1);
+  else if (e.code==='Space' && !e.target.closest('a,button')) flip();
+  else if (e.key==='1') answer(false);
+  else if (e.key==='2') answer(true);
+  else return;
+  e.preventDefault();
+});
+
+// 손가락을 따라 카드가 움직이고, 충분히 밀면 넘어간다
+let drag = null, dragged = false;
+const cardEl = $('card');
+cardEl.addEventListener('pointerdown', e => { dragged=false; if (e.pointerType==='mouse' || !e.isPrimary) return; drag={x:e.clientX,y:e.clientY,dx:0}; });
+cardEl.addEventListener('pointermove', e => {
+  if (!drag) return;
+  drag.dx = e.clientX-drag.x;
+  if (Math.abs(drag.dx)>10) { dragged=true; cardEl.style.transition='none'; cardEl.style.transform='translateX('+drag.dx+'px)'; }
+});
+function drop(cancel) {
+  if (!drag) return; const dx=drag.dx; drag=null;
+  cardEl.style.transition=''; cardEl.style.transform='';
+  if (!cancel && Math.abs(dx)>60) go(dx<0?1:-1);
 }
-function printDeck(){
-  const deck=decks[state.deck], pages=[];
-  for(let i=0;i<deck.length;i+=4)pages.push('<section class="sheet">'+deck.slice(i,i+4).map(d=>'<div class="fold"><div lang="ja">'+esc(d.char)+'</div><div><strong><u>'+esc(d.kr_hunum)+'</u></strong><p>'+jp([...d.on,...d.kun].join(' · '))+'</p><p>'+d.examples.map(e=>jp(e.word+' '+e.reading)).join(' / ')+'</p><p><b>부품</b> '+d.components.map(p=>jp(p.char)+' '+esc(p.kr_hunum)).join(' + ')+'</p></div></div>').join('')+'</section>');
-  $('printout').innerHTML=pages.join('');
+cardEl.addEventListener('pointerup', ()=>drop(false)); cardEl.addEventListener('pointercancel', ()=>drop(true));
+cardEl.addEventListener('click', e => { if (dragged) { dragged=false; return; } if (e.target.closest('a,button,details') || String(getSelection())) return; flip(); });
+
+/* ---------- 표로 보기 ---------- */
+function rows(cs) {
+  return '<table><thead><tr><th>한자</th><th>훈음과 읽기</th><th>원리</th></tr></thead><tbody>'+cs.map(c =>
+    '<tr><td class="g" lang="ja">'+esc(c.char)+'</td><td class="h"><strong>'+esc(c.kr_hunum)+'</strong> '+trad(c)+'<div lang="ja">'+esc(c.on.join(', '))+'</div><div lang="ja">'+(c.kun.length?kun(c,3):'')+'</div></td>'+
+    '<td>'+equation(c)+(c.story?'<p class="story">'+esc(c.story)+'</p>':'')+'</td></tr>').join('')+'</tbody></table>';
 }
-$('card').onclick=e=>{if(!e.target.closest('a'))advance();};
-document.addEventListener('keydown',e=>{if(!e.repeat&&!$('study').hidden && current && e.code==='Space' && !e.target.closest('input,select,button,a,summary')){e.preventDefault();advance();}});
-let touch;
-$('study').addEventListener('touchstart',e=>{touch=(e.target.closest('#card,.swipe') && e.touches.length===1)?[e.touches[0].clientX,e.touches[0].clientY,phase]:null;},{passive:true});
-$('study').addEventListener('touchend',e=>{if(!touch||touch[2]!==3)return;const t=e.changedTouches[0],dx=t.clientX-touch[0],dy=t.clientY-touch[1];touch=null;
-  if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)){e.preventDefault();grade(dx>0?2:0);}
-  else if(dy < -65 && Math.abs(dx)<35){e.preventDefault();grade(1);}
-},{passive:false});
-$('studyTab').onclick=()=>showSearch(false);$('searchTab').onclick=()=>{limit=60;showSearch(true);};
-$('query').oninput=()=>{limit=60;find();};$('more').onclick=()=>{limit+=60;find();};
-$('results').onclick=e=>{const b=e.target.closest('[data-char]');if(!b)return;single=true;queue=[byChar.get(b.dataset.char)];total=1;showSearch(false);next();window.scrollTo(0,0);};
-$('order').onchange=e=>{state.order=e.target.value;state.deck=0;if(state.order==='random')state.seed=Math.floor(Math.random()*2147483646)+1;save();prepare();};
-$('deck').onchange=e=>{state.deck=Number(e.target.value);save();begin();};
-$('direction').onchange=e=>{state.direction=e.target.value;phase=0;save();render();};
-$('exportBtn').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='글자첩-진도.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+function renderTable() {
+  if (!deck.mixed) { $('table').innerHTML = rows(deck.cards); return; }
+  const g = new Map();
+  deck.cards.forEach(c => { if(!g.has(c.radical)) g.set(c.radical,[]); g.get(c.radical).push(c); });
+  $('table').innerHTML = [...g.values()].map(cs => '<h2 class="rh"><span lang="ja">'+esc(cs[0].radical_form)+'</span> '+esc(cs[0].radical_name)+'</h2>'+rows(cs)).join('');
+}
+function fillPrint() {
+  if (!deck) return;
+  if (mode==='table') { $('printout').innerHTML = '<h1>'+$('deckTitle').innerHTML+'</h1>'+$('table').innerHTML; return; }
+  let h='';
+  for (let i=0;i<deck.cards.length;i+=4) h += '<section class="sheet">'+deck.cards.slice(i,i+4).map(d =>
+    '<div class="fold"><div lang="ja">'+esc(d.char)+'</div><div><strong>'+esc(d.kr_hunum)+'</strong><p lang="ja">'+esc(d.on.join(', '))+' / '+kun(d)+'</p><p>'+d.parts.map(p=>'<span lang="ja">'+esc(p[0])+'</span> '+esc(p[1])).join(' + ')+'</p><p>'+esc(d.story)+'</p></div></div>').join('')+'</section>';
+  $('printout').innerHTML = h;
+}
+$('printBtn').onclick=()=>window.print(); window.addEventListener('beforeprint', fillPrint);
+
+/* ---------- 검색 ---------- */
+const norm = s => s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96)).replace(/[.\s-]/g,'');
+let index;
+function find() {
+  index ??= cards.map(card => ({card, terms:[card.char,card.kr_traditional,card.kr_hunum,...card.on,...card.kun].map(norm)}));
+  const q = norm($('query').value), hits = q ? index.filter(x => x.terms.some(t=>t.includes(q))) : index;
+  $('found').textContent = hits.length ? hits.length.toLocaleString()+'자' : '찾는 한자가 없어요. 한자 한 글자나 음만 넣어 보세요.';
+  $('results').innerHTML = hits.slice(0,limit).map(({card:d})=>'<a class="result" href="#k/'+encodeURIComponent(d.char)+'"><b lang="ja">'+esc(d.char)+'</b><span>'+esc(d.kr_hunum)+'</span><small>N'+d.jlpt+'</small></a>').join('');
+  $('more').hidden = limit>=hits.length;
+}
+$('query').oninput=()=>{limit=60;find();}; $('more').onclick=()=>{limit+=60;find();};
+
+/* ---------- 백업 ---------- */
+$('exportBtn').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='글자첩-진도.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
 $('importBtn').onclick=()=>$('file').click();
-$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error('1MB 이하의 진도 파일을 선택해 주세요.');const restored=restore(JSON.parse(await f.text()));if(!confirm('현재 진도를 이 파일의 진도로 바꿀까요?'))return;state=restored;$('status').textContent='진도를 불러왔습니다.';save();prepare();}catch{$('status').textContent='진도 파일을 읽을 수 없습니다. 글자첩에서 내보낸 JSON을 확인해 주세요.';}finally{e.target.value='';}};
-$('printBtn').onclick=()=>{printDeck();window.print();};window.addEventListener('beforeprint',()=>{if(decks.length)printDeck();});
-async function init(){
-  const response=await fetch('data/kanji.json');if(!response.ok)throw Error();
-  cards=await response.json();byChar=new Map(cards.map(c=>[c.char,c]));$('status').textContent='';
-  try{const saved=localStorage.getItem(storeKey);if(saved)state=restore(JSON.parse(saved));}catch{$('status').textContent='저장된 진도를 읽지 못했습니다. 기본 설정으로 시작합니다.';}
-  index=cards.map(card=>({card,terms:[card.char,card.kr_traditional,card.kr_hunum,...card.on,...card.kun].map(normalize)}));
-  prepare();showSearch(false);
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{$('status').textContent='오프라인 저장을 완료하지 못했습니다. 온라인에서 다시 열어 주세요.';});
+$('file').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>2000000)throw Error();const r=restore(JSON.parse(await f.text()));if(!confirm('지금 진도를 이 파일의 진도로 바꿀까요?'))return;state=r;save();showHome();$('status').textContent='진도를 불러왔어요.';}catch{$('status').textContent='진도 파일을 읽을 수 없어요. 글자첩에서 내보낸 파일인지 확인해 주세요.';}finally{e.target.value='';}};
+
+/* ---------- 화면 이동 (브라우저 뒤로 가기가 그대로 동작) ---------- */
+$('levels').onclick=e=>{const b=e.target.closest('[data-level]');if(b){state.level=+b.dataset.level;save();history.replaceState(null,'','#N'+state.level);showHome();}};
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1)), m = h.match(/^N([1-5])(?:\/(\d+|review))?$/), k = h.match(/^k\/(.)$/u);
+  let view = 'home'; $('status').textContent='';
+  if (m) { state.level=+m[1]; save(); }
+  if (m && m[2]) {
+    decks = buildDecks(state.level);
+    const review = m[2]==='review', d = review ? {cards:cards.filter(c=>c.jlpt===state.level&&isDue(c)), mixed:true, glyphs:[], name:'복습'} : decks[m[2]-1];
+    if (d && d.cards.length) { view='deck'; openDeck(d, review ? 'N'+state.level+' 복습' : '<span lang="ja">'+esc(d.glyphs.slice(0,4).join(' '))+'</span> '+esc(d.name)+' <small>N'+state.level+'</small>'); }
+  } else if (k && byChar.has(k[1])) { view='deck'; const c=byChar.get(k[1]); openDeck({cards:[c],glyphs:[],name:''}, '<span lang="ja">'+esc(c.char)+'</span> <small>N'+c.jlpt+'</small>'); flipped=true; render(); }
+  else if (h==='search') { view='search'; }
+  for (const v of ['home','deck','search']) $(v).hidden = v!==view;
+  $('back').href = k ? '#search' : '#N'+state.level; $('back').textContent = k ? '← 검색' : '← 목록';
+  $('studyTab').toggleAttribute('aria-current', view!=='search' && !k); $('searchTab').toggleAttribute('aria-current', view==='search' || !!k);
+  if (view==='home') showHome();
+  if (view==='search') { find(); $('query').focus(); }
+  scrollTo(0,0);
 }
-init().catch(()=>{$('status').textContent='카드 데이터를 열지 못했습니다. 연결을 확인한 뒤 새로고침해 주세요.';});
-
-
+if (!cards.length) $('status').textContent='카드 자료를 열지 못했어요. 새로고침해 주세요.';
+else {
+  try { const s=localStorage.getItem(storeKey); if (s) state=restore(JSON.parse(s)); } catch { $('status').textContent='저장된 진도를 읽지 못해 처음부터 시작해요.'; }
+  addEventListener('hashchange', route); route();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}

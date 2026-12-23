@@ -31,15 +31,23 @@ def validate(cards):
         check(1<=len(d['examples'])<=3 and all(c in e['word'] and re.fullmatch(r'[ぁ-ゖァ-ヺー]+',e['reading']) for e in d['examples']),'examples')
         check((d['origin'] is None and d['origin_source'] is None) or (d['origin'] and (d['origin_source'] or '').startswith('https://')),'origin attribution')
 
+        check(d['jlpt'] in (1,2,3,4,5),'jlpt')
+        check(d['radical'] and d['radical_name'],'radical')
+        check(all(len(p)==3 and p[1] and p[2] in ('','r','s','n') for p in d['parts']),'parts')
+        check(d['jlpt']<3 or d['story'] or d['parts'],'story')
+    app=json.loads((ROOT/'data/cards.js').read_text('utf8').removeprefix('window.CARDS=').strip().rstrip(';'))
+    if [(a['char'],a['kr_hunum'],a['story']) for a in app]!=[(d['char'],d['kr_hunum'],d['story']) for d in cards]:
+        raise ValueError('data/cards.js is out of date: run scripts/enrich.py')
+
 def report(cards,seed):
     lines=['# 상용한자 검수 표본','',f'무작위 30자 · 시드 {seed} · 전체 {len(cards):,}자 · 검수 전 {sum(not c["reviewed"] for c in cards):,}자',
            '', '각 카드의 한국 훈음과 정자, 읽기와 단어, 부품과 어원 출처를 대조한 뒤 확인란을 표시합니다.','']
     for d in random.Random(seed).sample(cards,30):
         words=' / '.join(e['word']+' '+e['reading'] for e in d['examples'])
-        parts=' + '.join(p['char']+' '+p['kr_hunum'] for p in d['components'])
-        lines.extend([f"## {d['char']} · {d['kr_hunum']}",'',f"- 정자 {d['kr_traditional']} · 학년 {d['grade']} · 구 JLPT {d['old_jlpt'] or '미분류'}",
+        parts=' + '.join((p[0]+' '+p[1]).strip() for p in d['parts']) or '통글자'
+        lines.extend([f"## {d['char']} · {d['kr_hunum']}",'',f"- 정자 {d['kr_traditional']} · 학년 {d['grade']} · JLPT N{d['jlpt']}",
                 f"- 음독 {' · '.join(d['on']) or '—'} / 훈독 {' · '.join(d['kun']) or '—'}",f'- 단어 {words}',f'- 부품 {parts}',
-                '- 어원 '+((d['origin']+' [출처]('+d['origin_source']+')') if d['origin'] else '미수록'),'- 암기 '+d['mnemonic'],'- 주의 '+d['caution'],'- [ ] 대조 완료',''])
+                '- 어원 '+((d['origin']+' [출처]('+d['origin_source']+')') if d['origin'] else '미수록'),'- 풀이 '+(d['story'] or '없음'),'- 주의 '+d['caution'],'- [ ] 대조 완료',''])
     (ROOT/'review_sample.md').write_text('\n'.join(lines),encoding='utf8')
 
 if __name__=='__main__':

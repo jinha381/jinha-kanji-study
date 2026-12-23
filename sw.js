@@ -1,5 +1,5 @@
 const cacheName='jinha-kanji-'+new URL(self.registration.scope).pathname+'-release-1';
-const files=['./','index.html','style.css','app.js','data/kanji.json','manifest.webmanifest','assets/jp.ttf','assets/icon.svg','assets/icon-192.png','assets/icon-512.png'];
+const files=['./','index.html','style.css','app.js','data/cards.js','manifest.webmanifest','assets/jp.ttf','assets/parts0.woff2','assets/icon.svg','assets/icon-192.png','assets/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(cacheName).then(c=>c.addAll(files)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const prefix='jinha-kanji-'+new URL(self.registration.scope).pathname+'-';
